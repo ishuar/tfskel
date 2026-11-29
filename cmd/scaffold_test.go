@@ -471,9 +471,19 @@ func TestRunScaffoldWorkflows(t *testing.T) {
 		assert.DirExists(t, filepath.Join(tmpDir, ".github", "workflows"))
 	})
 
-	t.Run("workflows.create false generates nothing and reports no success", func(t *testing.T) {
-		tmpDir := t.TempDir()
-		writeTestConfigInline(t, tmpDir, `terraform_version: "~> 1.13"
+	t.Run("workflows.create false generates nothing and reports only the skip", func(t *testing.T) {
+		tests := []struct {
+			name   string
+			dryRun bool
+		}{
+			{name: "normal run", dryRun: false},
+			{name: "dry run", dryRun: true},
+		}
+
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				tmpDir := t.TempDir()
+				writeTestConfigInline(t, tmpDir, `terraform_version: "~> 1.13"
 provider:
   aws:
     version: "~> 6.0"
@@ -487,22 +497,25 @@ backend:
 workflows:
   create: false
 `)
-		chdirTemp(t, tmpDir)
-		viper.Reset()
-		(&rootOpts{}).initConfig()
-		t.Cleanup(func() { viper.Reset() })
+				chdirTemp(t, tmpDir)
+				viper.Reset()
+				(&rootOpts{}).initConfig()
+				t.Cleanup(func() { viper.Reset() })
 
-		opts := &scaffoldWorkflowsOpts{root: &rootOpts{}, env: "dev"}
+				opts := &scaffoldWorkflowsOpts{root: &rootOpts{dryRun: tt.dryRun}, env: "dev"}
 
-		var err error
-		out := captureStdout(t, func() {
-			err = opts.run(newTestCmd(t), []string{})
-		})
-		require.NoError(t, err)
+				var err error
+				out := captureStdout(t, func() {
+					err = opts.run(newTestCmd(t), []string{})
+				})
+				require.NoError(t, err)
 
-		assert.NoDirExists(t, filepath.Join(tmpDir, ".github"))
-		assert.Contains(t, out, "Workflow generation is disabled")
-		assert.NotContains(t, out, "GitHub workflow files generated!")
+				assert.NoDirExists(t, filepath.Join(tmpDir, ".github"))
+				assert.Contains(t, out, "Workflow generation is disabled")
+				assert.NotContains(t, out, "GitHub workflow files generated!")
+				assert.NotContains(t, out, "Dry run complete")
+			})
+		}
 	})
 
 	t.Run("force without upgrade returns error", func(t *testing.T) {
