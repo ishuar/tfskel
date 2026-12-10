@@ -7,6 +7,7 @@
   "include-v-in-tag": true,
   "changelog-type": "default",
   "draft": false,
+  "include-commit-authors": true,
   "extra-files": [
     "cmd/version.go"
   ],
